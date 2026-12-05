@@ -3,7 +3,7 @@ import os
 import numpy as np
 from ok import ConfigOption
 
-version = "v0.1.27"
+version = "v0.1.28"
 #不需要修改version, Github Action打包会自动修改
 
 app_profile = os.environ.get("PYAPPIFY_APP_PROFILE", "")
@@ -204,6 +204,7 @@ config = {
         ["src.tasks.friend_task", "FriendTask"],            # 好友体力赠送与收取
         ["src.tasks.ranklist_task", "RankListTask"],        # 排行榜点赞
         ["src.tasks.team_praytask", "TeamPrayTask"],        # 组织祈福
+        ["src.tasks.yaosai_task", "YaoSaiTask"],            # 自动要塞
         ["src.tasks.teamfight_task", "TeamFightTask"],      # 小队突袭
         ["src.tasks.noodle_task", "NoodleTask"],            # 领取一乐拉面
         ["src.tasks.jingying_task", "JingYingTask"],        # 精英副本
