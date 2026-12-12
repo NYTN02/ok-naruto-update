@@ -47,7 +47,8 @@ WAIT_MAX_ROUNDS = 120        # 最多等多久（轮）
 # 战斗
 BATTLE_MAX_LOOPS = 400
 BATTLE_CHECK_EVERY = 2       # 每几轮查一次胜负模板
-RESULT_POLL_MAX = 90         # 点屏幕中央最多几次
+RESULT_POLL_MAX = 30         # 点屏幕中央最多几次（30 x 3 秒 = 90 秒）
+RESULT_POLL_WAIT = 3.0       # 每次点击后等多久（用户指定 3 秒）
 ROUND_MAX = 30               # 最多打几场
 
 
@@ -204,33 +205,51 @@ class YaoSaiTask(CombatTask):
                 if result:
                     self.log_info(f"第 {i} 轮检测到 {result}，这一场结束")
                     return result
+                # 逃生判据：已经回到要塞主界面 = 战斗早就结束了，
+                # 只是胜负模板没认出来。再点下去就变成"在主页面乱点"。
+                if self.in_yaosai():
+                    self.log_warning(f"第 {i} 轮：已经在要塞主界面了，"
+                                     f"判定这一场结束（没认到胜负模板）")
+                    return None
 
-            self.normal_attack(after_sleep=0.08)
-            self.normal_attack(after_sleep=0.10)
-            self.skill_1()
-            self.skill_2()
-            self.sleep(0.10)
-            self.ultimate()
-            self.skill_1()
-            self.sleep(0.10)
-            self.substitution()
-            self.secret_scroll()
-            self.summon()
-            self.sleep(0.20)
+            # 前 10 轮把点击打出来：要确认"到底点了没有、点在哪"。
+            # 后面关了，免得刷屏。
+            verbose = i <= 10
+            # 节奏对齐丰饶之间的 battle_loop（那套实测能正常出招）:
+            #   普攻 x2 -> 一技能 -> 二技能 -> 等 0.12 -> 大招 -> 等 0.3
+            # 要塞额外多 替身 / 密卷 / 通灵。
+            # ⚠️ normal_attack / skill_1 / ... 这些包装方法**没有 log 参数**，
+            #    直接传 log= 会 TypeError（2026-12-12 就这么崩过）。
+            #    要日志就调底层 click_button(name, after_sleep, log=)。
+            self.click_button('普攻', 0.08, log=verbose)
+            self.click_button('普攻', 0.12, log=verbose)
+            self.click_button('一技能', log=verbose)
+            self.click_button('二技能', log=verbose)
+            self.sleep(0.12)
+            self.click_button('大招', log=verbose)
+            self.click_button('替身', log=verbose)
+            self.click_button('密卷', log=verbose)
+            self.click_button('通灵', log=verbose)
+            self.sleep(0.30)
 
         self.log_warning(f"打了 {BATTLE_MAX_LOOPS} 轮都没出胜负")
         return None
 
     def click_center_until_gone(self):
-        """持续点屏幕中央，直到胜负模板消失。"""
+        """持续点屏幕中央，直到胜负模板消失 / 回到要塞。"""
         self.log_info("点屏幕中央收掉结算")
         for i in range(1, RESULT_POLL_MAX + 1):
             if self.should_stop('自动要塞'):
                 return False
             if not self._has_result():
-                self.log_info(f"第 {i} 次点击后胜负模板已消失")
+                self.log_info(f"第 {i} 次检查：胜负模板已消失")
                 return True
+            # 已经回到要塞主界面 = 结算早就收掉了
+            if self.in_yaosai():
+                self.log_info(f"第 {i} 次检查：已经回到要塞主界面，结算结束")
+                return True
+            self.log_info(f"第 {i}/{RESULT_POLL_MAX} 次点屏幕中央收结算")
             self.click_relative(0.5, 0.5)
-            self.sleep(1.0)
-        self.log_warning(f"点了 {RESULT_POLL_MAX} 次仍然有胜负模板")
+            self.sleep(RESULT_POLL_WAIT)
+        self.log_warning(f"点了 {RESULT_POLL_MAX} 次仍然有胜负模板 / 不在要塞")
         return False
